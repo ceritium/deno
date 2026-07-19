@@ -271,6 +271,18 @@ fn op_create_worker(
     );
   }
 
+  // `deno.resourceLimits` on a web Worker is an unstable Deno extension. Node's
+  // `worker_threads` resourceLimits stays stable, so gate only the non-Node path.
+  if args.resource_limits.is_some()
+    && !matches!(worker_type, WorkerThreadType::Node)
+  {
+    super::check_unstable(
+      state,
+      UNSTABLE_FEATURE_NAME,
+      "Worker.deno.resourceLimits",
+    );
+  }
+
   let parent_permissions = state.borrow_mut::<PermissionsContainer>();
   let worker_permissions = if let Some(child_permissions_arg) = args.permissions
   {

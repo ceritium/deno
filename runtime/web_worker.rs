@@ -1029,6 +1029,21 @@ impl WebWorker {
           return Poll::Ready(Ok(()));
         }
 
+        // A `deno.resourceLimits` memory cap terminated execution: the JS event loop ended, but
+        // not via the normal terminate flag, so control would fall through to the panic below.
+        // Surface an error instead — the outer run loop keys off `oom_triggered` to emit
+        // ERR_WORKER_OUT_OF_MEMORY cleanly, so the host survives instead of the whole process
+        // panicking.
+        if self.oom_triggered.load(Ordering::SeqCst) {
+          return Poll::Ready(Err(
+            CoreErrorKind::JsBox(deno_error::JsErrorBox::new(
+              "ERR_WORKER_OUT_OF_MEMORY",
+              "Worker terminated due to reaching memory limit: JS heap out of memory",
+            ))
+            .into_box(),
+          ));
+        }
+
         // TODO(mmastrac): we don't want to test this w/classic workers because
         // WPT triggers a failure here. This is only exposed via --enable-testing-features-do-not-use.
         if self.worker_type == WorkerThreadType::Module {
@@ -1195,11 +1210,11 @@ pub async fn run_web_worker(
   };
 
   if let Err(e) = result {
-    // For Node workers with OOM, skip script execution (V8 is terminated)
-    // and use a dedicated error type with exit code 1.
-    if internal_handle.worker_type == WorkerThreadType::Node
-      && worker.oom_triggered.load(Ordering::SeqCst)
-    {
+    // On OOM (any worker type, including web Workers with `deno.resourceLimits`),
+    // skip script execution (V8 is terminated) and surface a dedicated OOM error
+    // with exit code 1 so the host can distinguish a memory-limit kill from other
+    // failures (e.g. onvibe quarantines apps that repeatedly OOM).
+    if worker.oom_triggered.load(Ordering::SeqCst) {
       let oom_error: CoreError = CoreErrorKind::JsBox(
         deno_error::JsErrorBox::new(
           "ERR_WORKER_OUT_OF_MEMORY",

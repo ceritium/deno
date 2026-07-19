@@ -1,0 +1,4 @@
+{
+  "args": "run --quiet --allow-read --unstable-worker-options main.ts",
+  "output": "main.out"
+}

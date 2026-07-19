@@ -62,6 +62,7 @@ function createWorker(
   name,
   workerType,
   closeOnIdle,
+  resourceLimits,
 ) {
   return op_create_worker({
     hasSourceCode,
@@ -71,6 +72,7 @@ function createWorker(
     specifier,
     workerType,
     closeOnIdle,
+    resourceLimits,
   });
 }
 
@@ -161,6 +163,7 @@ class Worker extends EventTarget {
       this.#name,
       workerType,
       false,
+      deno?.resourceLimits,
     );
     this.#id = id;
     this.#pollControl();

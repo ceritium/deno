@@ -4693,6 +4693,30 @@ interface WorkerOptions {
   deno?: {
     /** Set to `"none"` to disable all the permissions in the worker. */
     permissions?: Deno.PermissionOptions;
+    /** **UNSTABLE**: Hard V8 resource limits for this worker's isolate,
+     * mirroring `node:worker_threads` `resourceLimits`. When the isolate's heap
+     * exceeds `maxOldGenerationSizeMb`, the worker is terminated (rather than the
+     * whole process aborting) and the parent receives an `error` event. Lets a
+     * single worker be both permission-scoped AND memory-capped — useful for
+     * running many isolated apps in one process without a runaway worker taking
+     * down its neighbours.
+     *
+     * ```ts
+     * new Worker(url, {
+     *   type: "module",
+     *   deno: {
+     *     permissions: { read: [dir], net: false },
+     *     resourceLimits: { maxOldGenerationSizeMb: 96 },
+     *   },
+     * });
+     * ```
+     */
+    resourceLimits?: {
+      maxYoungGenerationSizeMb?: number;
+      maxOldGenerationSizeMb?: number;
+      codeRangeSizeMb?: number;
+      stackSizeMb?: number;
+    };
   };
 }
 
